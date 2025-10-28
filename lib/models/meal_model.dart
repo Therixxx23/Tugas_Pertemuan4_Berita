@@ -1,13 +1,23 @@
-class Meal {
-  final String judul;
-  final String? linkGambar;
+class NewsArticle {
+  final String title;
+  final String description;
+  final String urlToImage;
+  final String url;
 
-  Meal({required this.judul, this.linkGambar});
+  NewsArticle({
+    required this.title,
+    required this.description,
+    required this.urlToImage,
+    required this.url,
+  });
 
-  factory Meal.fromJson(Map<String, dynamic> json) {
-    return Meal(
-      judul: json['strMeal'] as String,
-      linkGambar: json['strMealThumb'] as String?,
+  factory NewsArticle.fromJson(Map<String, dynamic> json) {
+    return NewsArticle(
+      title: json['title'] ?? 'Tanpa Judul',
+      description: json['description'] ?? 'Tidak ada deskripsi.',
+      urlToImage:
+          json['urlToImage'] ?? 'https://via.placeholder.com/150?text=No+Image',
+      url: json['url'] ?? '',
     );
   }
 }

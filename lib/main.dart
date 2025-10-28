@@ -1,105 +1,135 @@
 import 'package:flutter/material.dart';
-import 'package:pertemuan4/API/api_service.dart';
-import 'package:pertemuan4/models/meal_model.dart';
+import 'API/api_service.dart';
+import 'models/meal_model.dart';
 
 void main() {
-  runApp(ArtikelApp());
+  runApp(const MyApp());
 }
 
-class ArtikelApp extends StatelessWidget {
-  const ArtikelApp({super.key});
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: "Artikel",
-      home: ArtikelScreen(),
-      debugShowCheckedModeBanner: false,
+      title: 'Berita Indonesia',
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
+        useMaterial3: true,
+      ),
+      home: const NewsPage(),
     );
   }
 }
 
-class ArtikelScreen extends StatefulWidget {
-  const ArtikelScreen({super.key});
+class NewsPage extends StatefulWidget {
+  const NewsPage({super.key});
 
   @override
-  State<ArtikelScreen> createState() => _ArtikelScreenState();
+  State<NewsPage> createState() => _NewsPageState();
 }
 
-class _ArtikelScreenState extends State<ArtikelScreen> {
-  late Future<List<Meal>> _articlesFuture;
+class _NewsPageState extends State<NewsPage> {
+  final ApiService _apiService = ApiService();
+  late Future<List<NewsArticle>> _newsFuture;
+  final ScrollController _scrollController = ScrollController();
+  bool _showScrollToTop = false;
 
   @override
   void initState() {
     super.initState();
-    _articlesFuture = ApiService().fetchMeals();
+    _newsFuture = _apiService.fetchNews();
+    _scrollController.addListener(_scrollListener);
+  }
+
+  void _scrollListener() {
+    if (_scrollController.offset > 250 && !_showScrollToTop) {
+      setState(() => _showScrollToTop = true);
+    } else if (_scrollController.offset <= 250 && _showScrollToTop) {
+      setState(() => _showScrollToTop = false);
+    }
+  }
+
+  Future<void> _refreshNews() async {
+    setState(() {
+      _newsFuture = _apiService.fetchNews();
+    });
+  }
+
+  void _scrollToTop() {
+    _scrollController.animateTo(
+      0,
+      duration: const Duration(milliseconds: 400),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text("Artikel Terupdate"), centerTitle: true),
-      body: FutureBuilder<List<Meal>>(
-        future: _articlesFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          } else if (snapshot.hasError) {
-            return Center(
-              child: Text(
-                'Terjadi kesalahan: ${snapshot.error}',
-                textAlign: TextAlign.center,
-              ),
-            );
-          } else if (snapshot.hasData && snapshot.data!.isNotEmpty) {
-            final articles = snapshot.data!;
-            return ListView.builder(
-              itemCount: articles.length,
-              itemBuilder: (context, index) {
-                final article = articles[index];
-                return Card(
-                  margin: EdgeInsets.all(12),
-                  elevation: 4,
-                  child: Padding(
-                    padding: EdgeInsets.all(8),
-                    child: Column(
-                      children: [
-                        if (article.linkGambar != null &&
-                            article.linkGambar!.isNotEmpty)
-                          Image.network(
-                            article.linkGambar!,
-                            errorBuilder: (context, error, stackTrace) {
-                              return const Icon(
-                                Icons.broken_image,
-                                size: 100,
-                                color: Colors.grey,
-                              );
-                            },
-                          )
-                        else
-                          const SizedBox(
-                            height: 100,
-                            child: Center(child: Text("Gambar tidak tersedia")),
-                          ),
-                        SizedBox(height: 12),
-                        Text(
-                          article.judul,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 24,
-                          ),
+      appBar: AppBar(title: const Text('Berita Indonesia')),
+      body: RefreshIndicator(
+        onRefresh: _refreshNews,
+        child: FutureBuilder<List<NewsArticle>>(
+          future: _newsFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            } else if (snapshot.hasError) {
+              return Center(
+                  child: Text('Terjadi kesalahan: ${snapshot.error}'));
+            } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
+              return const Center(child: Text('Tidak ada berita.'));
+            } else {
+              final newsList = snapshot.data!;
+              return ListView.builder(
+                controller: _scrollController,
+                itemCount: newsList.length,
+                itemBuilder: (context, index) {
+                  final news = newsList[index];
+                  return Card(
+                    margin: const EdgeInsets.symmetric(
+                        vertical: 8.0, horizontal: 12.0),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                    child: ListTile(
+                      leading: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.network(
+                          news.urlToImage,
+                          width: 90,
+                          height: 90,
+                          fit: BoxFit.cover,
                         ),
-                      ],
+                      ),
+                      title: Text(news.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 14)),
+                      subtitle: Text(news.description,
+                          maxLines: 2, overflow: TextOverflow.ellipsis),
+                      onTap: () {},
                     ),
-                  ),
-                );
-              },
-            );
-          } else {
-            return const Text('Tidak Ada Berita Terkini');
-          }
-        },
+                  );
+                },
+              );
+            }
+          },
+        ),
       ),
+      floatingActionButton: _showScrollToTop
+          ? FloatingActionButton(
+              onPressed: _scrollToTop,
+              child: const Icon(Icons.arrow_upward),
+            )
+          : null,
     );
   }
 }
